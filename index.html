@@ -141,7 +141,6 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
       <h1>Mapa de macroprocesos</h1>
       <p class="sub">Seleccione un macroproceso para ver el organigrama nacional con los departamentos y unidades que intervienen, según su rol. Los macroprocesos y roles son una propuesta inicial, pendiente de validación en el levantamiento.</p>
     </div>
-    <button class="btn" id="btnEditar" type="button">Editar datos</button>
   </header>
   <div class="summary" id="resumen"></div>
   <main id="grupos"></main>
@@ -176,30 +175,6 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
     <div class="m-body">
       <div class="chart-wrap" id="chartWrap"><div class="chartbox" id="chartBox"><div class="chart" id="chart"></div></div></div>
       <aside class="lista" id="lista" aria-label="Unidades que intervienen"></aside>
-    </div>
-  </div>
-</div>
-
-<!-- Ventana de edición -->
-<div class="overlay" id="ovEd" role="presentation">
-  <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="edTitulo">
-    <div class="m-head">
-      <div>
-        <h2 id="edTitulo">Datos del levantamiento</h2>
-        <p>Los datos de ejemplo pueden reemplazarse por los de su organización.</p>
-      </div>
-      <button class="x" id="edCerrar" type="button" aria-label="Cerrar ventana">&times;</button>
-    </div>
-    <div class="ed">
-      <p>Estructura: <code>organizacion</code> es un árbol de nodos (<code>id</code>, <code>nombre</code>, <code>nivel</code>, <code>hijos</code>). Cada macroproceso tiene <code>tipo</code> (<code>estrategico</code>, <code>soporte</code> u <code>operativo</code>), una lista de <code>procesos</code> y, en <code>participantes</code>, el rol de cada nodo: <code>R</code> responsable, <code>P</code> participa, <code>A</code> apoya o es informado. Un proceso también puede llevar su propio <code>participantes</code> para verse por separado.</p>
-      <label for="edTexto" style="font-weight:500">Datos en formato JSON</label>
-      <textarea id="edTexto" spellcheck="false"></textarea>
-      <div class="row">
-        <button class="btn primary" id="edAplicar" type="button">Aplicar cambios</button>
-        <button class="btn" id="edCopiar" type="button">Copiar JSON</button>
-        <button class="btn" id="edRestaurar" type="button">Restaurar ejemplo</button>
-      </div>
-      <div class="msg" id="edMsg" role="status"></div>
     </div>
   </div>
 </div>
@@ -832,7 +807,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   }
 
   /* ---------- Organigrama ---------- */
-  var W=148,H=72,G=8,G2=12,TG=24,VG=32,VG2=16,SG=8,IND=22;
+  var W=148,H=72,G=8,G2=12,TG=24,VG=32,VG2=24,SG=16,IND=0;
   var escala=1,dimW=0,dimH=0;
   var procSel=null;
   function parts(){return (procSel&&procSel.participantes)||(actual&&actual.participantes)||{};}
@@ -874,7 +849,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
       if(!ks.length){i.mode="leaf";i.w=W;i.h=H;return;}
       var leaves=[],br=[];
       ks.forEach(function(k){(kids(k).length?br:leaves).push(k);});
-      if(!br.length){i.mode="stack";i.ks=ks;i.w=W+IND;i.h=H+VG2+ks.length*(H+SG)-SG;return;}
+      if(!br.length){i.mode="stack";i.ks=ks;i.w=W;i.h=H+VG2+ks.length*(H+SG)-SG;return;}
       i.mode="rows";i.leaves=leaves;i.br=br;
       var l=Math.ceil(leaves.length/2),r=leaves.length-l;
       var lw=l?l*W+(l-1)*G:0,rw=r?r*W+(r-1)*G:0;
@@ -891,17 +866,18 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
     function seg(x1,y1,x2,y2,on){(on?activas:neutro).push("M"+x1+" "+y1+"L"+x2+" "+y2);}
     function place(n,left,top){
       var i=info[n.id],cx=left+i.w/2;
-      pos[n.id]={x:i.mode==="stack"?left:cx-W/2,y:top,n:n};
+      pos[n.id]={x:cx-W/2,y:top,n:n};
       if(i.mode==="leaf")return;
       var y=top+H;
       if(i.mode==="stack"){
-        var sx=left+IND/2,last=null;
+        var prev=y;
         i.ks.forEach(function(k,j){
-          var ty=y+VG2+j*(H+SG),my=ty+H/2;
-          place(k,left+IND,ty);
-          seg(sx,my,left+IND,my,activo(k));last=my;
+          var ty=y+VG2+j*(H+SG);
+          if(j>0)ty=prev+SG;
+          place(k,left,ty);
+          seg(cx,prev,cx,ty,activo(k));
+          prev=ty+H;
         });
-        seg(sx,y,sx,last,false);
         return;
       }
       var leafTop=y+VG,branchTop=(i.leaves.length?leafTop+H:y)+VG,y2=branchTop-VG/2,yL=y+VG/2;
@@ -1018,39 +994,9 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   window.addEventListener("resize",function(){if($("ovMp").classList.contains("open"))ajustar();});
   $("mpCerrar").addEventListener("click",function(){cerrar($("ovMp"));});
   $("ovMp").addEventListener("mousedown",function(e){if(e.target===this)cerrar(this);});
-  $("ovEd").addEventListener("mousedown",function(e){if(e.target===this)cerrar(this);});
   document.addEventListener("keydown",function(e){
     if(e.key!=="Escape")return;
-    if($("ovEd").classList.contains("open"))cerrar($("ovEd"));
-    else if($("ovMp").classList.contains("open"))cerrar($("ovMp"));
-  });
-
-  /* ---------- Edición de datos ---------- */
-  function msg(t,c){var m=$("edMsg");m.textContent=t;m.className="msg "+(c||"");}
-  $("btnEditar").addEventListener("click",function(){
-    lastFocus=this;$("edTexto").value=JSON.stringify(data,null,2);msg("");
-    $("ovEd").classList.add("open");$("edCerrar").focus();
-  });
-  $("edCerrar").addEventListener("click",function(){cerrar($("ovEd"));});
-  $("edRestaurar").addEventListener("click",function(){$("edTexto").value=JSON.stringify(EJEMPLO,null,2);msg("Ejemplo cargado. Presione «Aplicar cambios» para usarlo.","ok");});
-  $("edCopiar").addEventListener("click",function(){
-    var t=$("edTexto");
-    try{navigator.clipboard.writeText(t.value).then(function(){msg("JSON copiado al portapapeles.","ok");},function(){t.select();msg("Seleccione y copie con Ctrl+C.","");});}
-    catch(e){t.select();msg("Seleccione y copie con Ctrl+C.","");}
-  });
-  $("edAplicar").addEventListener("click",function(){
-    var d;
-    try{d=JSON.parse($("edTexto").value);}catch(e){msg("El JSON no es válido: "+e.message,"err");return;}
-    if(!d||!d.organizacion||!d.organizacion.id||!d.organizacion.nombre){msg("Falta «organizacion» con «id» y «nombre».","err");return;}
-    if(!Array.isArray(d.macroprocesos)){msg("Falta la lista «macroprocesos».","err");return;}
-    var ids={},dup=null;
-    (function w(n){if(ids[n.id])dup=n.id;ids[n.id]=1;(n.hijos||[]).forEach(w);})(d.organizacion);
-    if(dup){msg("El identificador «"+dup+"» está repetido en el organigrama.","err");return;}
-    for(var i=0;i<d.macroprocesos.length;i++){var m=d.macroprocesos[i];
-      if(!m.nombre){msg("El macroproceso n.º "+(i+1)+" no tiene nombre.","err");return;}
-      if(!TIPOS.some(function(t){return t.k===m.tipo;})){msg("El tipo de «"+m.nombre+"» debe ser estrategico, misional o apoyo.","err");return;}
-    }
-    data=d;renderHome();msg("Datos aplicados.","ok");
+    if($("ovMp").classList.contains("open"))cerrar($("ovMp"));
   });
 
   renderHome();
