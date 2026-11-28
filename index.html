@@ -70,7 +70,7 @@ section.grupo p.g-desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 /* Ventanas */
 .overlay{position:fixed;inset:0;background:rgba(10,16,26,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
 .overlay.open{display:flex}
-.modal{background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);width:min(1240px,100%);height:min(86vh,860px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+.modal{background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);width:min(1480px,100%);height:min(90vh,920px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
 .modal.small{height:auto;max-height:86vh;width:min(760px,100%)}
 .m-head{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-bottom:1px solid var(--line)}
 .m-head h2{margin:0;font-family:var(--font-d);font-size:22px;font-weight:600}
@@ -84,8 +84,9 @@ section.grupo p.g-desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 .lg-P i{background:var(--p-bg);border-color:var(--p)}
 .lg-A i{background:var(--a-bg);border-color:var(--a)}
 .lg-N i{background:var(--dim-bg);border-color:var(--line)}
-.m-tools label{display:flex;gap:8px;align-items:center;cursor:pointer;margin-left:auto}
-.m-body{display:grid;grid-template-columns:1fr 260px;min-height:0;flex:1}
+.m-tools label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.opts{display:flex;gap:18px;flex-wrap:wrap;margin-left:auto}
+.m-body{display:grid;grid-template-columns:1fr 250px;min-height:0;flex:1}
 .chart-wrap{overflow:auto;padding:18px;background:var(--bg);min-height:0}
 .chartbox{position:relative;margin:0 auto}
 .chart{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -104,6 +105,25 @@ section.grupo p.g-desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
 .node.A{background:var(--a-bg);border-color:var(--a);color:var(--ink)}
 .node.R .lv{color:var(--r)}.node.P .lv{color:var(--p)}.node.A .lv{color:var(--a)}
 .node.flash{box-shadow:0 0 0 4px var(--accent)}
+
+.node.kind-div{align-items:center;text-align:center;justify-content:center}
+.node.kind-div .nm{font-size:14px;font-weight:600}
+.node.kind-dep .nm{font-size:12px}
+.node.kind-uni{padding:2px 7px}
+.node.kind-uni .nm{font-size:11px;line-height:1.2;-webkit-line-clamp:4}
+.node.kind-uni .lv{font-size:9.5px}
+.node.kind-root{border-width:2px}
+.node.fam-b:not(.R):not(.P):not(.A){border-left-color:#2f67b0}
+.node.fam-r:not(.R):not(.P):not(.A){border-left-color:#c23b3e}
+.chart.inst .node{color:#fff;border-color:rgba(0,0,0,.18)}
+.chart.inst .node .lv{color:inherit;opacity:.85}
+.chart.inst .node.fam-n{background:#253674}
+.chart.inst .node.fam-b.kind-div{background:#1069b4}
+.chart.inst .node.fam-b.kind-dep{background:#4f9ad8}
+.chart.inst .node.fam-b.kind-uni{background:#74b6f0;color:#0d2740}
+.chart.inst .node.fam-r.kind-div{background:#d22d36}
+.chart.inst .node.fam-r.kind-dep{background:#ea3c44}
+.chart.inst .node.fam-r.kind-uni{background:#e8868f;color:#3a0c10}
 aside.lista{border-left:1px solid var(--line);overflow:auto;padding:14px 16px;min-height:0}
 aside.lista h3{margin:14px 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
 aside.lista h3:first-child{margin-top:0}
@@ -128,7 +148,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
 @media (max-width:820px){
   .m-body{grid-template-columns:1fr;grid-template-rows:1fr 220px}
   aside.lista{border-left:0;border-top:1px solid var(--line)}
-  .m-tools label{margin-left:0}
+  .opts{margin-left:0}
 }
 @media (prefers-reduced-motion:reduce){.card,.node{transition:none}.card:hover{transform:none}}
 </style>
@@ -170,7 +190,10 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
         <button class="btn sm" id="zIn" type="button" aria-label="Acercar">+</button>
         <button class="btn sm" id="zFit" type="button">Ajustar</button>
       </div>
-      <label for="soloInv"><input type="checkbox" id="soloInv"> Mostrar solo unidades que intervienen</label>
+      <div class="opts">
+        <label for="instit"><input type="checkbox" id="instit"> Colores institucionales</label>
+        <label for="soloInv"><input type="checkbox" id="soloInv"> Mostrar solo unidades que intervienen</label>
+      </div>
     </div>
     <div class="m-body">
       <div class="chart-wrap" id="chartWrap"><div class="chartbox" id="chartBox"><div class="chart" id="chart"></div></div></div>
@@ -182,40 +205,73 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
 <script>
 (function(){
   /* ---------- Datos de ejemplo ---------- */
-  var N=function(id,nombre,nivel,hijos){var o={id:id,nombre:nombre,nivel:nivel};if(hijos)o.hijos=hijos;return o;};
+  var N=function(id,nombre,nivel,hijos,fila){var o={id:id,nombre:nombre,nivel:nivel};if(hijos)o.hijos=hijos;if(fila!=null)o.fila=fila;return o;};
   var EJEMPLO={
     organizacion:
       N("dn","Dirección Nacional","Dirección",[
-        N("ce","Consejo de Expertos","Consejo asesor"),
-        N("int","Intersector","Unidad de dirección"),
-        N("com","Comunicaciones y Asuntos Externos","Unidad de dirección"),
-        N("gab","Gabinete","Unidad de dirección"),
-        N("fis","Fiscalía","Unidad de dirección"),
-        N("aud","Auditoría Interna","Unidad de dirección"),
-        N("pcg","Planificación y Control de Gestión","Unidad de dirección"),
+        N("ce","Consejo de Expertos","Consejo",null,0),
+        N("int","Coordinación Intersectorial","Área de apoyo",null,1),
+        N("com","Comunicaciones y Asuntos Externos","Área de apoyo",null,1),
+        N("gab","Jefe de Gabinete","Área de apoyo",null,1),
+        N("fis","Fiscalía","Área de apoyo",[
+          N("sum","Unidad de Sumarios y Procesos Sancionatorios","Unidad")],1),
+        N("aud","Auditoría Interna","Área de apoyo",null,1),
+        N("pcg","Planificación y Control de Gestión","Área de apoyo",null,1),
+        N("reg","Direcciones Regionales","Dirección",null,2),
         N("sub","Subdirección Nacional","Subdirección",[
-          N("reg","Regiones","Unidad"),
-          N("ac","Atención Ciudadana","Unidad")]),
-        N("d-af","Administración y Finanzas","Departamento",[
-          N("gf","Gestión Financiera","Unidad"),
-          N("log","Logística","Unidad"),
-          N("tys","Tecnología y Sistemas","Unidad")]),
-        N("d-gdp","Gestión y Desarrollo de Personas","Departamento",[
-          N("gdp","Gestión y desarrollo de personas","Unidad"),
-          N("ap","Administración de personal","Unidad"),
-          N("bso","Bienestar y salud ocupacional","Unidad")]),
-        N("d-seg","Supervisión Evaluación y Gestión","Departamento",[
-          N("acg","Acreditación y gestión colaboradores","Unidad"),
-          N("sf","Supervisión y fiscalización","Unidad")]),
-        N("d-eat","Estudios y Asistencia Técnica","Departamento",[
-          N("egi","Estudios y gestión de la información","Unidad"),
-          N("gpo","Gestión y planificación de la oferta","Unidad"),
-          N("att","Asistencia y transferencia técnica","Unidad")]),
-        N("d-sp","Servicio y Prestaciones","Departamento",[
-          N("de","Diseño y evaluación","Unidad"),
-          N("gt","Gestión territorial","Unidad"),
-          N("ado","Adopción","Unidad"),
-          N("par","Participación","Unidad")])
+          N("ac","Atención Ciudadana y Transparencia","Área de apoyo")],2),
+        N("d-af","Administración y Finanzas","División",[
+          N("gf","Gestión Financiera","Departamento",[
+            N("conv","Convenios y Transferencias","Unidad"),
+            N("pres","Presupuesto","Unidad"),
+            N("cont","Contabilidad","Unidad"),
+            N("tes","Tesorería","Unidad")]),
+          N("log","Logística","Departamento",[
+            N("gdoc","Gestión Documental","Unidad"),
+            N("sgen","Servicios Generales","Unidad"),
+            N("comp","Compras y Abastecimiento","Unidad"),
+            N("infra","Infraestructura","Unidad")]),
+          N("tys","Tecnología y Sistemas","Departamento",[
+            N("sop","Soporte Tecnológico","Unidad"),
+            N("dsis","Desarrollo de Sistemas","Unidad")])],3),
+        N("d-gdp","Gestión y Desarrollo de Personas","División",[
+          N("cgp","Control y Gestión de Personas","Unidad"),
+          N("gdp","Gestión y Desarrollo de Personas","Departamento",[
+            N("rec","Reclutamiento y Selección","Unidad"),
+            N("dper","Desarrollo de Personas","Unidad")]),
+          N("ap","Administración de Personal","Departamento",[
+            N("proc","Procesos de Personas","Unidad"),
+            N("rem","Remuneraciones","Unidad")]),
+          N("bso","Bienestar y Salud Ocupacional","Departamento",[
+            N("bcvl","Bienestar y Calidad de Vida Laboral","Unidad"),
+            N("prev","Prevención de Riesgos","Unidad")])],3),
+        N("d-seg","Supervisión, Evaluación y Gestión","División",[
+          N("acg","Acreditación y Gestión de Colaboradores","Departamento",[
+            N("acred","Acreditación","Unidad"),
+            N("gec","Gestión y Evaluación de Colaboradores","Unidad")]),
+          N("sf","Supervisión y Fiscalización","Departamento",[
+            N("fisc","Fiscalización","Unidad"),
+            N("stec","Supervisión Técnica","Unidad"),
+            N("sfin","Supervisión Financiera","Unidad")])],3),
+        N("d-eat","Estudios y Asistencia Técnica","División",[
+          N("gpo","Planificación y Gestión de la Oferta","Unidad"),
+          N("egi","Estudios y Gestión de la Información","Departamento",[
+            N("gi","Gestión de la Información","Unidad"),
+            N("est","Estudios","Unidad")]),
+          N("att","Asistencia y Transferencia Técnica","Departamento",[
+            N("asi","Asistencia Técnica","Unidad"),
+            N("trf","Transferencia Técnica","Unidad")])],3),
+        N("d-sp","Servicios y Prestaciones","División",[
+          N("de","Diseño y Evaluación","Departamento",[
+            N("evp","Evaluación de Programas","Unidad"),
+            N("dpr","Diseño de Programas","Unidad"),
+            N("aci","Acompañamiento a la implementación","Unidad")]),
+          N("gt","Gestión Territorial","Departamento",[
+            N("uter","Unidad Territorial","Unidad")]),
+          N("ado","Adopción","Departamento"),
+          N("par","Participación de Niños, Niñas y Adolescentes","Unidad"),
+          N("cnef","Coordinación Nacional para la Evaluación Formativa de Familias","Unidad"),
+          N("rnfa","Referencia Nacional de Familias de Acogida Especializada","Unidad")],3)
       ]),
     macroprocesos:[
      {
@@ -686,7 +742,8 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
        "ac": "P",
        "sub": "A",
        "aud": "A",
-       "att": "A"
+       "att": "A",
+       "sum": "P"
       }
      },
      {
@@ -769,7 +826,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
     idx={};
     (function walk(n,p){idx[n.id]={n:n,p:p};(n.hijos||[]).forEach(function(h){walk(h,n.id);});})(data.organizacion,null);
   }
-  function contar(n){var c={total:0,Unidad:0,Departamento:0};
+  function contar(n){var c={total:0,"División":0,Unidad:0,Departamento:0};
     (function w(x){c.total++;if(c[x.nivel]!=null)c[x.nivel]++;(x.hijos||[]).forEach(w);})(n);return c;}
 
   /* ---------- Página principal ---------- */
@@ -777,7 +834,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
     indexar();
     var c=contar(data.organizacion);
     var r=$("resumen");r.innerHTML="";
-    [[data.macroprocesos.length,"macroprocesos"],[data.macroprocesos.reduce(function(a,m){return a+(m.procesos||[]).length;},0),"procesos"],[c.Departamento,"departamentos"],[c.Unidad,"unidades"]].forEach(function(s){
+    [[data.macroprocesos.length,"macroprocesos"],[data.macroprocesos.reduce(function(a,m){return a+(m.procesos||[]).length;},0),"procesos"],[c["División"],"divisiones"],[c.Departamento,"departamentos"],[c.Unidad,"unidades"]].forEach(function(s){
       var d=el("div","stat");d.appendChild(el("b",null,String(s[0])));d.appendChild(el("span",null,s[1]));r.appendChild(d);});
     var g=$("grupos");g.innerHTML="";
     TIPOS.forEach(function(t){
@@ -807,7 +864,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   }
 
   /* ---------- Organigrama ---------- */
-  var W=148,H=72,G=8,G2=12,TG=24,VG=32,VG2=24,SG=16,IND=0;
+  var Ws=150,Hs=64,Wd=132,Hd=62,Wu=112,Hu=68,Hdiv=50,IND=18,GC=8,GDV=6,G1=10,TG=28,TG2=320,VGr=38,VGs=18,SGs=16,VGd=28,VGu=16,SGu=8;
   var escala=1,dimW=0,dimH=0;
   var procSel=null;
   function parts(){return (procSel&&procSel.participantes)||(actual&&actual.participantes)||{};}
@@ -831,79 +888,125 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   }
   function ajustar(){
     var disp=$("chartWrap").clientWidth-36;
-    escala=dimW>0?Math.max(.45,Math.min(1,disp/dimW)):1;
+    escala=dimW>0?Math.max(.3,Math.min(1,disp/dimW)):1;
     aplicarEscala();
   }
-  function zoom(f){escala=Math.max(.3,Math.min(1.6,escala*f));aplicarEscala();}
+  function zoom(f){escala=Math.max(.25,Math.min(1.6,escala*f));aplicarEscala();}
 
   function dibujar(){
-    var m=actual,solo=$("soloInv").checked,mk=marcar(m);
+    var m=actual,solo=$("soloInv").checked,inst=$("instit").checked,mk=marcar(m);
     var cont=$("chart");cont.innerHTML="";
+    cont.className="chart"+(inst?" inst":"");
+    document.querySelector(".legend").style.visibility=inst?"hidden":"visible";
     function vis(n){return !solo||mk.inv[n.id]||mk.path[n.id];}
     function kids(n){return (n.hijos||[]).filter(vis);}
-    function activo(n){return mk.inv[n.id]||mk.path[n.id];}
-    var info={};
-    function measure(n){
-      var ks=kids(n),i={n:n};info[n.id]=i;
-      ks.forEach(function(k){measure(k);});
-      if(!ks.length){i.mode="leaf";i.w=W;i.h=H;return;}
-      var leaves=[],br=[];
-      ks.forEach(function(k){(kids(k).length?br:leaves).push(k);});
-      if(!br.length){i.mode="stack";i.ks=ks;i.w=W;i.h=H+VG2+ks.length*(H+SG)-SG;return;}
-      i.mode="rows";i.leaves=leaves;i.br=br;
-      var l=Math.ceil(leaves.length/2),r=leaves.length-l;
-      var lw=l?l*W+(l-1)*G:0,rw=r?r*W+(r-1)*G:0;
-      i.l=l;i.lw=lw;
-      var leafW=leaves.length?2*Math.max(lw,rw)+TG:0;
-      i.bw=br.reduce(function(s,b){return s+info[b.id].w;},0)+(br.length-1)*G2;
-      i.w=Math.max(W,leafW,i.bw);
-      var bh=Math.max.apply(null,br.map(function(b){return info[b.id].h;}));
-      i.h=H+(leaves.length?VG+H:0)+VG+bh;
-    }
-    measure(data.organizacion);
-
-    var pos={},neutro=[],activas=[];
+    function activo(n){return !!(mk.inv[n.id]||mk.path[n.id]);}
+    var raiz=data.organizacion,nodes=[],neutro=[],activas=[];
     function seg(x1,y1,x2,y2,on){(on?activas:neutro).push("M"+x1+" "+y1+"L"+x2+" "+y2);}
-    function place(n,left,top){
-      var i=info[n.id],cx=left+i.w/2;
-      pos[n.id]={x:cx-W/2,y:top,n:n};
-      if(i.mode==="leaf")return;
-      var y=top+H;
-      if(i.mode==="stack"){
-        var prev=y;
-        i.ks.forEach(function(k,j){
-          var ty=y+VG2+j*(H+SG);
-          if(j>0)ty=prev+SG;
-          place(k,left,ty);
-          seg(cx,prev,cx,ty,activo(k));
-          prev=ty+H;
-        });
-        return;
-      }
-      var leafTop=y+VG,branchTop=(i.leaves.length?leafTop+H:y)+VG,y2=branchTop-VG/2,yL=y+VG/2;
-      seg(cx,y,cx,y2,false);
-      if(i.leaves.length){
-        var first=null,lastc=null;
-        i.leaves.forEach(function(k,j){
-          var x=j<i.l?cx-TG/2-i.lw+j*(W+G):cx+TG/2+(j-i.l)*(W+G);
-          place(k,x,leafTop);
-          var c=x+W/2;if(first===null)first=c;lastc=c;
-          seg(c,yL,c,leafTop,activo(k));
-        });
-        seg(first,yL,lastc,yL,false);
-      }
-      var x=cx-i.bw/2,f2=null,l2=null;
-      i.br.forEach(function(b){
-        place(b,x,branchTop);
-        var c=pos[b.id].x+W/2;if(f2===null)f2=c;l2=c;
-        seg(c,y2,c,branchTop,activo(b));
-        x+=info[b.id].w+G2;
-      });
-      seg(f2,y2,l2,y2,false);
+    function add(n,x,y,w,h,kind,fam){nodes.push({n:n,x:x,y:y,w:w,h:h,kind:kind,fam:fam});}
+
+    var famDiv={};
+    (raiz.hijos||[]).filter(function(k){return k.nivel==="División";}).forEach(function(d,i){famDiv[d.id]=i%2?"r":"b";});
+
+    /* Grupos de la Dirección Nacional: fila 0 = asesor lateral, 1 y 2 = áreas, 3 = divisiones */
+    var aside=[],filas={1:[],2:[],3:[]};
+    kids(raiz).forEach(function(k){
+      var f=k.fila;if(f==null)f=(k.nivel==="División")?3:1;
+      if(f===0)aside.push(k);else filas[f].push(k);
+    });
+
+    function medirDiv(d){
+      var hs=kids(d);
+      var deps=hs.filter(function(k){return k.nivel==="Departamento";});
+      var dirs=hs.filter(function(k){return k.nivel!=="Departamento";});
+      var cols=deps.map(function(dp){var us=kids(dp);return {tipo:"dep",n:dp,us:us,h:Hd+(us.length?VGu+us.length*(Hu+SGu)-SGu:0)};});
+      if(dirs.length){var c={tipo:"dir",us:dirs,h:dirs.length*(Hu+SGu)-SGu};if(dirs.length===1)cols.unshift(c);else cols.push(c);}
+      var cw=cols.length?cols.length*Wd+(cols.length-1)*GC:0;
+      var ch=cols.reduce(function(a,c){return Math.max(a,c.h);},0);
+      return {n:d,cols:cols,cw:cw,w:Math.max(Wd,cw),h:Hdiv+(cols.length?VGd+ch:0)};
     }
-    var raiz=info[data.organizacion.id];
-    place(data.organizacion,0,0);
-    dimW=raiz.w;dimH=raiz.h;
+    function ponerDiv(inf,left,top,fam){
+      add(inf.n,left,top,inf.w,Hdiv,"div",fam);
+      if(!inf.cols.length)return;
+      var bc=left+inf.w/2,busY=top+Hdiv+VGd/2,colTop=top+Hdiv+VGd,xs=[bc];
+      seg(bc,top+Hdiv,bc,busY,false);
+      var x=left+(inf.w-inf.cw)/2;
+      inf.cols.forEach(function(c){
+        var sx=x+IND/2,last=null;
+        if(c.tipo==="dep"){
+          add(c.n,x,colTop,Wd,Hd,"dep",fam);
+          seg(x+Wd/2,busY,x+Wd/2,colTop,activo(c.n));xs.push(x+Wd/2);
+          c.us.forEach(function(u,i){
+            var uy=colTop+Hd+VGu+i*(Hu+SGu);
+            add(u,x+IND,uy,Wu,Hu,"uni",fam);
+            seg(sx,uy+Hu/2,x+IND,uy+Hu/2,activo(u));last=uy+Hu/2;
+          });
+          if(last!==null)seg(sx,colTop+Hd,sx,last,false);
+        }else{
+          c.us.forEach(function(u,i){
+            var uy=colTop+i*(Hu+SGu);
+            add(u,x+IND,uy,Wu,Hu,"uni",fam);
+            seg(sx,uy+Hu/2,x+IND,uy+Hu/2,activo(u));last=uy+Hu/2;
+          });
+          seg(sx,busY,sx,last,false);xs.push(sx);
+        }
+        x+=Wd+GC;
+      });
+      seg(Math.min.apply(null,xs),busY,Math.max.apply(null,xs),busY,false);
+    }
+
+    var divInfos=filas[3].map(medirDiv);
+    var w3=divInfos.reduce(function(a,i){return a+i.w;},0)+Math.max(0,divInfos.length-1)*GDV;
+    function anchoFila(items,tg){
+      var n=items.length,l=Math.ceil(n/2),r=n-l;
+      var lw=l*Ws+Math.max(0,l-1)*G1,rw=r*Ws+Math.max(0,r-1)*G1;
+      return 2*Math.max(lw,rw)+tg;
+    }
+    var w1=filas[1].length?anchoFila(filas[1],TG):0,w2=filas[2].length?anchoFila(filas[2],TG2):0;
+    var cw=Math.max(w1,w2,w3,Ws*2+400),cx=cw/2;
+
+    function fila(items,top,tg){
+      var n=items.length,l=Math.ceil(n/2),lw=l*Ws+Math.max(0,l-1)*G1,xs=[],hmax=Hs;
+      items.forEach(function(it,j){
+        var x=j<l?cx-tg/2-lw+j*(Ws+G1):cx+tg/2+(j-l)*(Ws+G1);
+        add(it,x,top,Ws,Hs,"staff","n");
+        var c=x+Ws/2,prev=top+Hs,hh=Hs,sub=kids(it);xs.push(c);
+        sub.forEach(function(s,i){
+          var sy=prev+(i?SGs:VGs);
+          add(s,x,sy,Ws,Hs,"staff","n");
+          seg(c,prev,c,sy,activo(s));prev=sy+Hs;
+        });
+        if(sub.length)hh=prev-top;
+        hmax=Math.max(hmax,hh);
+      });
+      return {xs:xs,h:hmax};
+    }
+
+    add(raiz,cx-Ws/2,0,Ws,Hs,"root","n");
+    aside.forEach(function(a){
+      add(a,cx-Ws/2-48-Ws,0,Ws,Hs,"staff","n");
+      seg(cx-Ws/2-48,Hs/2,cx-Ws/2,Hs/2,activo(a));
+    });
+    var y=Hs+VGr,lastBus=null;
+    [[filas[1],TG],[filas[2],TG2]].forEach(function(f){
+      if(!f[0].length)return;
+      var r=fila(f[0],y,f[1]),by=y-VGr/2;
+      r.xs.forEach(function(c,i){seg(c,by,c,y,activo(f[0][i]));});
+      seg(Math.min.apply(null,r.xs),by,Math.max.apply(null,r.xs),by,false);
+      lastBus=by;y+=r.h+VGr;
+    });
+    if(divInfos.length){
+      var by=y-VGr/2,x=cx-w3/2,xs=[],hmax=0;
+      divInfos.forEach(function(inf){
+        ponerDiv(inf,x,y,famDiv[inf.n.id]||"b");
+        xs.push(x+inf.w/2);seg(x+inf.w/2,by,x+inf.w/2,y,activo(inf.n));
+        hmax=Math.max(hmax,inf.h);x+=inf.w+GDV;
+      });
+      seg(Math.min.apply(null,xs),by,Math.max.apply(null,xs),by,false);
+      lastBus=by;y+=hmax;
+    }else{y-=VGr;}
+    if(lastBus!==null)seg(cx,Hs,cx,lastBus,false);
+    dimW=cw;dimH=y;
     cont.style.width=dimW+"px";cont.style.height=dimH+"px";
 
     var NS="http://www.w3.org/2000/svg";
@@ -913,12 +1016,13 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
       var p=document.createElementNS(NS,"path");p.setAttribute("d",g[0].join(""));if(g[1])p.setAttribute("class",g[1]);svg.appendChild(p);
     });
     cont.appendChild(svg);
-    Object.keys(pos).forEach(function(id){
-      var p=pos[id],r=rolDe(m,id);
-      var d=el("div","node"+(r?" "+r:(mk.path[id]?" path":"")));
-      d.id="nd-"+id;d.style.left=p.x+"px";d.style.top=p.y+"px";d.style.width=W+"px";d.style.height=H+"px";
-      d.title=p.n.nombre+(r?" · "+ROL[r]:"");
-      d.appendChild(el("div","lv",r?ROLC[r]:(p.n.nivel||"")));
+    nodes.forEach(function(p){
+      var id=p.n.id,r=rolDe(m,id);
+      var d=el("div","node kind-"+p.kind+" fam-"+p.fam+(r?" "+r:(mk.path[id]?" path":"")));
+      d.id="nd-"+id;d.style.left=p.x+"px";d.style.top=p.y+"px";d.style.width=p.w+"px";d.style.height=p.h+"px";
+      d.title=p.n.nombre+(p.n.nivel?" · "+p.n.nivel:"")+(r?" · "+ROL[r]:"");
+      var et=inst?(p.kind==="uni"?"":(p.n.nivel||"")):(r?ROLC[r]:(p.kind==="uni"?"":(p.n.nivel||"")));
+      if(et)d.appendChild(el("div","lv",et));
       d.appendChild(el("div","nm",p.n.nombre));
       cont.appendChild(d);
     });
@@ -988,6 +1092,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   function cerrar(ov){ov.classList.remove("open");if(lastFocus)lastFocus.focus();}
 
   $("soloInv").addEventListener("change",function(){dibujar();ajustar();});
+  $("instit").addEventListener("change",dibujar);
   $("zIn").addEventListener("click",function(){zoom(1.15);});
   $("zOut").addEventListener("click",function(){zoom(1/1.15);});
   $("zFit").addEventListener("click",ajustar);
