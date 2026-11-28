@@ -834,7 +834,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
     indexar();
     var c=contar(data.organizacion);
     var r=$("resumen");r.innerHTML="";
-    [[data.macroprocesos.length,"macroprocesos"],[data.macroprocesos.reduce(function(a,m){return a+(m.procesos||[]).length;},0),"procesos"],[c["División"],"divisiones"],[c.Departamento,"departamentos"],[c.Unidad,"unidades"]].forEach(function(s){
+    [[data.macroprocesos.length,"macroprocesos"],[data.macroprocesos.reduce(function(a,m){return a+(m.procesos||[]).length;},0),"procesos"]].forEach(function(s){
       var d=el("div","stat");d.appendChild(el("b",null,String(s[0])));d.appendChild(el("span",null,s[1]));r.appendChild(d);});
     var g=$("grupos");g.innerHTML="";
     TIPOS.forEach(function(t){
