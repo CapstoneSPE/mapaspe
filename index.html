@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa de Macroprocesos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: lista de macroprocesos por tipo; al hacer clic se abre un organigrama horizontal con las unidades coloreadas por rol. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --ink:#18212f; --muted:#5d6b80; --line:#d5dbe5;
+  --accent:#1f4e8c; --accent-ink:#ffffff;
+  --r:#1f4e8c; --r-bg:#dce8f8;
+  --p:#0e7c70; --p-bg:#d6f1ec;
+  --a:#a8690a; --a-bg:#fbebcc;
+  --dim-bg:#eef0f4; --shadow:0 12px 40px rgba(20,30,50,.25);
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-d:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#10151d; --surface:#1a212c; --ink:#e6ebf3; --muted:#94a2b8; --line:#2c3645;
+    --accent:#6ea2e8; --accent-ink:#0c1522;
+    --r:#6ea2e8; --r-bg:#1d3556; --p:#4cc3b2; --p-bg:#14403a; --a:#e3a53c; --a-bg:#4a3814;
+    --dim-bg:#161c26; --shadow:0 12px 40px rgba(0,0,0,.6); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10151d; --surface:#1a212c; --ink:#e6ebf3; --muted:#94a2b8; --line:#2c3645;
+  --accent:#6ea2e8; --accent-ink:#0c1522;
+  --r:#6ea2e8; --r-bg:#1d3556; --p:#4cc3b2; --p-bg:#14403a; --a:#e3a53c; --a-bg:#4a3814;
+  --dim-bg:#161c26; --shadow:0 12px 40px rgba(0,0,0,.6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.page{max-width:1180px;margin:0 auto;padding:28px 20px 56px}
+header.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:24px}
+h1{font-family:var(--font-d);font-weight:600;font-size:30px;margin:0 0 4px;letter-spacing:.2px;text-wrap:balance}
+.sub{color:var(--muted);margin:0;max-width:62ch}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+.summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:26px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.stat b{display:block;font-family:var(--font-d);font-size:24px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:13px}
+
+section.grupo{margin-bottom:28px}
+section.grupo h2{font-family:var(--font-d);font-size:17px;font-weight:600;margin:0 0 4px}
+section.grupo p.g-desc{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--tipo,var(--accent));border-radius:10px;padding:14px 16px;transition:transform .12s,box-shadow .12s}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(20,30,50,.12)}
+.card h3{margin:0;font-size:16px;font-weight:600}
+.card p{margin:0;color:var(--muted);font-size:13.5px}
+.card .meta{flex-wrap:wrap;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;font-size:12.5px;color:var(--muted)}
+.card .resp{color:var(--r);font-weight:500}
+.card .go{white-space:nowrap;color:var(--accent);font-weight:600}
+.t-estrategico{--tipo:#7a4fb5}.t-operativo{--tipo:#1f4e8c}.t-soporte{--tipo:#7c8798}
+.vacio-tipo{margin:0;color:var(--muted);font-size:13.5px;border:1px dashed var(--line);border-radius:10px;padding:12px 16px}
+
+/* Ventanas */
+.overlay{position:fixed;inset:0;background:rgba(10,16,26,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.overlay.open{display:flex}
+.modal{background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);width:min(1240px,100%);height:min(86vh,860px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line)}
+.modal.small{height:auto;max-height:86vh;width:min(760px,100%)}
+.m-head{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-bottom:1px solid var(--line)}
+.m-head h2{margin:0;font-family:var(--font-d);font-size:22px;font-weight:600}
+.m-head p{margin:4px 0 0;color:var(--muted);font-size:14px;max-width:80ch}
+.pill{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;padding:2px 9px;border-radius:99px;background:var(--dim-bg);color:var(--muted);margin-bottom:6px}
+.x{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:36px;height:36px;font-size:20px;line-height:1;flex:none}
+.m-tools{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:10px 20px;border-bottom:1px solid var(--line);font-size:13.5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;border:2px solid}
+.lg-R i{background:var(--r-bg);border-color:var(--r)}
+.lg-P i{background:var(--p-bg);border-color:var(--p)}
+.lg-A i{background:var(--a-bg);border-color:var(--a)}
+.lg-N i{background:var(--dim-bg);border-color:var(--line)}
+.m-tools label{display:flex;gap:8px;align-items:center;cursor:pointer;margin-left:auto}
+.m-body{display:grid;grid-template-columns:1fr 260px;min-height:0;flex:1}
+.chart-wrap{overflow:auto;padding:18px;background:var(--bg);min-height:0}
+.chartbox{position:relative;margin:0 auto}
+.chart{position:absolute;left:0;top:0;transform-origin:0 0}
+.zoom{display:flex;gap:6px;align-items:center}
+.btn.sm{padding:3px 10px;border-radius:6px}
+#zoomVal{min-width:42px;text-align:center;font-variant-numeric:tabular-nums}
+.chart svg{position:absolute;left:0;top:0;overflow:visible}
+.chart path{fill:none;stroke:var(--line);stroke-width:1.5}
+.chart path.on{stroke:var(--muted);stroke-width:2}
+.node{position:absolute;display:flex;flex-direction:column;justify-content:center;padding:3px 10px;border-radius:7px;border:1px solid var(--line);border-left-width:5px;background:var(--dim-bg);color:var(--muted);overflow:hidden;cursor:default;transition:box-shadow .15s}
+.node .lv{font-size:10px;text-transform:uppercase;letter-spacing:.2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .nm{font-size:12.5px;font-weight:500;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.node.path{color:var(--ink);background:var(--surface);border-color:var(--muted)}
+.node.R{background:var(--r-bg);border-color:var(--r);color:var(--ink)}
+.node.P{background:var(--p-bg);border-color:var(--p);color:var(--ink)}
+.node.A{background:var(--a-bg);border-color:var(--a);color:var(--ink)}
+.node.R .lv{color:var(--r)}.node.P .lv{color:var(--p)}.node.A .lv{color:var(--a)}
+.node.flash{box-shadow:0 0 0 4px var(--accent)}
+aside.lista{border-left:1px solid var(--line);overflow:auto;padding:14px 16px;min-height:0}
+aside.lista h3{margin:14px 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+aside.lista h3:first-child{margin-top:0}
+aside.lista ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+aside.lista button{width:100%;text-align:left;border:1px solid var(--line);border-left-width:5px;border-radius:7px;background:var(--surface);padding:6px 9px;font-size:13px}
+aside.lista button small{display:block;color:var(--muted);font-size:11.5px}
+aside.lista .R button{border-left-color:var(--r)}.aside .P button{}
+aside.lista .P button{border-left-color:var(--p)}
+aside.lista .A button{border-left-color:var(--a)}
+.procs li.pl{font-size:12.5px;padding:3px 2px;line-height:1.35;border-bottom:1px solid var(--line)}
+aside.lista button.proc{border-left-width:1px;font-size:12.5px}
+aside.lista button.proc.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+aside.lista .vacio{color:var(--muted);font-size:13px}
+
+.ed{padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.ed p{margin:0;color:var(--muted);font-size:13.5px}
+.ed textarea{width:100%;height:340px;font:12.5px/1.45 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.ed .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.msg{font-size:13.5px;min-height:20px}
+.msg.err{color:#c0392b}.msg.ok{color:var(--p)}
+
+@media (max-width:820px){
+  .m-body{grid-template-columns:1fr;grid-template-rows:1fr 220px}
+  aside.lista{border-left:0;border-top:1px solid var(--line)}
+  .m-tools label{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){.card,.node{transition:none}.card:hover{transform:none}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div>
+      <span class="pill">Servicio Nacional de Protección Especializada a la Niñez y Adolescencia</span>
+      <h1>Mapa de macroprocesos</h1>
+      <p class="sub">Seleccione un macroproceso para ver el organigrama nacional con los departamentos y unidades que intervienen, según su rol. Los macroprocesos y roles son una propuesta inicial, pendiente de validación en el levantamiento.</p>
+    </div>
+    <button class="btn" id="btnEditar" type="button">Editar datos</button>
+  </header>
+  <div class="summary" id="resumen"></div>
+  <main id="grupos"></main>
+</div>
+
+<!-- Ventana del macroproceso -->
+<div class="overlay" id="ovMp" role="presentation">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mpTitulo">
+    <div class="m-head">
+      <div>
+        <span class="pill" id="mpTipo"></span>
+        <h2 id="mpTitulo"></h2>
+        <p id="mpDesc"></p>
+      </div>
+      <button class="x" id="mpCerrar" type="button" aria-label="Cerrar ventana">&times;</button>
+    </div>
+    <div class="m-tools">
+      <div class="legend">
+        <span class="lg-R"><i></i>Responsable</span>
+        <span class="lg-P"><i></i>Participa</span>
+        <span class="lg-A"><i></i>Apoya o es informado</span>
+        <span class="lg-N"><i></i>No interviene</span>
+      </div>
+      <div class="zoom" role="group" aria-label="Zoom del organigrama">
+        <button class="btn sm" id="zOut" type="button" aria-label="Alejar">−</button>
+        <span id="zoomVal" aria-live="polite">100%</span>
+        <button class="btn sm" id="zIn" type="button" aria-label="Acercar">+</button>
+        <button class="btn sm" id="zFit" type="button">Ajustar</button>
+      </div>
+      <label for="soloInv"><input type="checkbox" id="soloInv"> Mostrar solo unidades que intervienen</label>
+    </div>
+    <div class="m-body">
+      <div class="chart-wrap" id="chartWrap"><div class="chartbox" id="chartBox"><div class="chart" id="chart"></div></div></div>
+      <aside class="lista" id="lista" aria-label="Unidades que intervienen"></aside>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana de edición -->
+<div class="overlay" id="ovEd" role="presentation">
+  <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="edTitulo">
+    <div class="m-head">
+      <div>
+        <h2 id="edTitulo">Datos del levantamiento</h2>
+        <p>Los datos de ejemplo pueden reemplazarse por los de su organización.</p>
+      </div>
+      <button class="x" id="edCerrar" type="button" aria-label="Cerrar ventana">&times;</button>
+    </div>
+    <div class="ed">
+      <p>Estructura: <code>organizacion</code> es un árbol de nodos (<code>id</code>, <code>nombre</code>, <code>nivel</code>, <code>hijos</code>). Cada macroproceso tiene <code>tipo</code> (<code>estrategico</code>, <code>soporte</code> u <code>operativo</code>), una lista de <code>procesos</code> y, en <code>participantes</code>, el rol de cada nodo: <code>R</code> responsable, <code>P</code> participa, <code>A</code> apoya o es informado. Un proceso también puede llevar su propio <code>participantes</code> para verse por separado.</p>
+      <label for="edTexto" style="font-weight:500">Datos en formato JSON</label>
+      <textarea id="edTexto" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="btn primary" id="edAplicar" type="button">Aplicar cambios</button>
+        <button class="btn" id="edCopiar" type="button">Copiar JSON</button>
+        <button class="btn" id="edRestaurar" type="button">Restaurar ejemplo</button>
+      </div>
+      <div class="msg" id="edMsg" role="status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ---------- Datos de ejemplo ---------- */
+  var N=function(id,nombre,nivel,hijos){var o={id:id,nombre:nombre,nivel:nivel};if(hijos)o.hijos=hijos;return o;};
+  var EJEMPLO={
+    organizacion:
+      N("dn","Dirección Nacional","Dirección",[
+        N("ce","Consejo de Expertos","Consejo asesor"),
+        N("int","Intersector","Unidad de dirección"),
+        N("com","Comunicaciones y Asuntos Externos","Unidad de dirección"),
+        N("gab","Gabinete","Unidad de dirección"),
+        N("fis","Fiscalía","Unidad de dirección"),
+        N("aud","Auditoría Interna","Unidad de dirección"),
+        N("pcg","Planificación y Control de Gestión","Unidad de dirección"),
+        N("sub","Subdirección Nacional","Subdirección",[
+          N("reg","Regiones","Unidad"),
+          N("ac","Atención Ciudadana","Unidad")]),
+        N("d-af","Administración y Finanzas","Departamento",[
+          N("gf","Gestión Financiera","Unidad"),
+          N("log","Logística","Unidad"),
+          N("tys","Tecnología y Sistemas","Unidad")]),
+        N("d-gdp","Gestión y Desarrollo de Personas","Departamento",[
+          N("gdp","Gestión y desarrollo de personas","Unidad"),
+          N("ap","Administración de personal","Unidad"),
+          N("bso","Bienestar y salud ocupacional","Unidad")]),
+        N("d-seg","Supervisión Evaluación y Gestión","Departamento",[
+          N("acg","Acreditación y gestión colaboradores","Unidad"),
+          N("sf","Supervisión y fiscalización","Unidad")]),
+        N("d-eat","Estudios y Asistencia Técnica","Departamento",[
+          N("egi","Estudios y gestión de la información","Unidad"),
+          N("gpo","Gestión y planificación de la oferta","Unidad"),
+          N("att","Asistencia y transferencia técnica","Unidad")]),
+        N("d-sp","Servicio y Prestaciones","Departamento",[
+          N("de","Diseño y evaluación","Unidad"),
+          N("gt","Gestión territorial","Unidad"),
+          N("ado","Adopción","Unidad"),
+          N("par","Participación","Unidad")])
+      ]),
+    macroprocesos:[
+     {
+      "id": "m1",
+      "nombre": "Planificación Estratégica",
+      "tipo": "estrategico",
+      "procesos": [
+       {
+        "id": "m1-1",
+        "nombre": "Formulación de definiciones estratégicas (A1)"
+       },
+       {
+        "id": "m1-2",
+        "nombre": "Actualización de los indicadores de desempeño y formularios"
+       },
+       {
+        "id": "m1-3",
+        "nombre": "Monitoreo y evaluación de indicadores de desempeño (Formulario H y otros)"
+       },
+       {
+        "id": "m1-4",
+        "nombre": "Elaboración del Balance de Gestión Integral (BGI)"
+       },
+       {
+        "id": "m1-5",
+        "nombre": "Elaboración y suscripción de Convenios de Desempeño Individual (CDI)"
+       },
+       {
+        "id": "m1-6",
+        "nombre": "Evaluación parcial y anual del CDI"
+       },
+       {
+        "id": "m1-7",
+        "nombre": "Modificación del Convenio de Desempeño Individual (CDI)"
+       },
+       {
+        "id": "m1-8",
+        "nombre": "Diseño y formalización de Convenios de Desempeño Colectivo (CDC)"
+       },
+       {
+        "id": "m1-9",
+        "nombre": "Monitoreo de los CDC"
+       }
+      ],
+      "participantes": {
+       "pcg": "R",
+       "dn": "P",
+       "sub": "P",
+       "d-gdp": "P",
+       "gdp": "P",
+       "reg": "P",
+       "d-af": "A",
+       "d-seg": "A",
+       "d-eat": "A",
+       "d-sp": "A",
+       "aud": "A",
+       "gab": "A"
+      }
+     },
+     {
+      "id": "m2",
+      "nombre": "Gestión de Programas",
+      "tipo": "estrategico",
+      "procesos": [
+       {
+        "id": "m2-1",
+        "nombre": "Planificación de la oferta"
+       },
+       {
+        "id": "m2-2",
+        "nombre": "Diseño técnico de programas"
+       },
+       {
+        "id": "m2-3",
+        "nombre": "Evaluación de la oferta"
+       },
+       {
+        "id": "m2-4",
+        "nombre": "Monitoreo de programas"
+       },
+       {
+        "id": "m2-5",
+        "nombre": "Coordinación técnica territorial"
+       }
+      ],
+      "participantes": {
+       "d-sp": "R",
+       "de": "R",
+       "d-eat": "P",
+       "gpo": "P",
+       "gt": "P",
+       "egi": "P",
+       "reg": "P",
+       "att": "P",
+       "pcg": "A",
+       "int": "A",
+       "gf": "A"
+      }
+     },
+     {
+      "id": "m3",
+      "nombre": "Gestión Intersectorial",
+      "tipo": "estrategico",
+      "procesos": [
+       {
+        "id": "m3-1",
+        "nombre": "Gestión convenios de coordinación"
+       },
+       {
+        "id": "m3-2",
+        "nombre": "Gestión de brechas y plan anual intersectorial"
+       }
+      ],
+      "participantes": {
+       "int": "R",
+       "dn": "P",
+       "gab": "P",
+       "reg": "P",
+       "d-sp": "P",
+       "gt": "P",
+       "com": "A",
+       "pcg": "A",
+       "fis": "A"
+      }
+     },
+     {
+      "id": "m4",
+      "nombre": "Comunicación",
+      "tipo": "estrategico",
+      "procesos": [
+       {
+        "id": "m4-1",
+        "nombre": "Comunicación externa"
+       },
+       {
+        "id": "m4-2",
+        "nombre": "Comunicación digital"
+       },
+       {
+        "id": "m4-3",
+        "nombre": "Comunicación interna"
+       },
+       {
+        "id": "m4-4",
+        "nombre": "Asistencia Comunicacional"
+       }
+      ],
+      "participantes": {
+       "com": "R",
+       "gab": "P",
+       "dn": "P",
+       "gdp": "P",
+       "reg": "P",
+       "tys": "P",
+       "int": "A",
+       "ac": "A"
+      }
+     },
+     {
+      "id": "m5",
+      "nombre": "Auditoría Interna",
+      "tipo": "estrategico",
+      "procesos": [
+       {
+        "id": "m5-1",
+        "nombre": "Formulación plan anual auditoría"
+       },
+       {
+        "id": "m5-2",
+        "nombre": "Ejecución de auditoría"
+       },
+       {
+        "id": "m5-3",
+        "nombre": "Seguimiento de auditoría"
+       },
+       {
+        "id": "m5-4",
+        "nombre": "Asesoría técnica especializada"
+       },
+       {
+        "id": "m5-5",
+        "nombre": "Gestión de riesgo"
+       }
+      ],
+      "participantes": {
+       "aud": "R",
+       "dn": "P",
+       "pcg": "P",
+       "fis": "P",
+       "sub": "A",
+       "d-af": "A",
+       "d-gdp": "A",
+       "d-seg": "A",
+       "d-eat": "A",
+       "d-sp": "A",
+       "reg": "A"
+      }
+     },
+     {
+      "id": "m6",
+      "nombre": "Gestión de Personas",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m6-1",
+        "nombre": "Reclutamiento y selección"
+       },
+       {
+        "id": "m6-2",
+        "nombre": "Inducción"
+       },
+       {
+        "id": "m6-3",
+        "nombre": "Movilidad de personas"
+       },
+       {
+        "id": "m6-4",
+        "nombre": "Gestión del desempeño"
+       },
+       {
+        "id": "m6-5",
+        "nombre": "Capacitación"
+       },
+       {
+        "id": "m6-6",
+        "nombre": "Desvinculación"
+       },
+       {
+        "id": "m6-7",
+        "nombre": "Evaluación del clima laboral"
+       }
+      ],
+      "participantes": {
+       "d-gdp": "R",
+       "gdp": "R",
+       "ap": "P",
+       "bso": "P",
+       "reg": "P",
+       "sub": "A",
+       "gf": "A",
+       "pcg": "A"
+      }
+     },
+     {
+      "id": "m7",
+      "nombre": "Gestión Financiera",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m7-1",
+        "nombre": "Gestión presupuestaria"
+       },
+       {
+        "id": "m7-2",
+        "nombre": "Monitoreo y ejecución presupuestaria"
+       },
+       {
+        "id": "m7-3",
+        "nombre": "Tesorería"
+       },
+       {
+        "id": "m7-4",
+        "nombre": "Transferencia a OCAS"
+       },
+       {
+        "id": "m7-5",
+        "nombre": "Reintegro de saldos"
+       },
+       {
+        "id": "m7-6",
+        "nombre": "Contabilidad"
+       }
+      ],
+      "participantes": {
+       "d-af": "R",
+       "gf": "R",
+       "pcg": "P",
+       "sf": "P",
+       "reg": "P",
+       "dn": "A",
+       "aud": "A",
+       "log": "A",
+       "gpo": "A"
+      }
+     },
+     {
+      "id": "m8",
+      "nombre": "Coordinación intersectorial",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m8-1",
+        "nombre": "Salud mental y consumo de drogas"
+       },
+       {
+        "id": "m8-2",
+        "nombre": "Discapacidad"
+       },
+       {
+        "id": "m8-3",
+        "nombre": "Trayectorias educativas"
+       },
+       {
+        "id": "m8-4",
+        "nombre": "Cultura, deporte, medioambiente y turismo"
+       },
+       {
+        "id": "m8-5",
+        "nombre": "Habitabilidad y vida interdependiente"
+       },
+       {
+        "id": "m8-6",
+        "nombre": "Protección social"
+       },
+       {
+        "id": "m8-7",
+        "nombre": "Movilidad humana y ESNNA"
+       },
+       {
+        "id": "m8-8",
+        "nombre": "Seguridad y simultaneidad con SNRSJ"
+       }
+      ],
+      "participantes": {
+       "int": "R",
+       "d-sp": "P",
+       "de": "P",
+       "gt": "P",
+       "reg": "P",
+       "gab": "A",
+       "fis": "A",
+       "d-eat": "A",
+       "att": "A"
+      }
+     },
+     {
+      "id": "m9",
+      "nombre": "Acreditación",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m9-1",
+        "nombre": "Acreditación y ampliación de colaboradores"
+       },
+       {
+        "id": "m9-2",
+        "nombre": "Reevaluación y mantención de requisitos"
+       },
+       {
+        "id": "m9-3",
+        "nombre": "Revocación o término de la acreditación"
+       },
+       {
+        "id": "m9-4",
+        "nombre": "Autorizaciones especiales de acreditación"
+       },
+       {
+        "id": "m9-5",
+        "nombre": "Gestión del registro nacional de colaboradores acreditados"
+       }
+      ],
+      "participantes": {
+       "d-seg": "R",
+       "acg": "R",
+       "reg": "P",
+       "fis": "P",
+       "gpo": "P",
+       "sf": "A",
+       "egi": "A",
+       "d-eat": "A"
+      }
+     },
+     {
+      "id": "m10",
+      "nombre": "Gestión de colaboradores acreditados",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m10-1",
+        "nombre": "Inducción, soporte y continuidad de atención a colaboradores"
+       },
+       {
+        "id": "m10-2",
+        "nombre": "Monitoreo y evaluación formativa anual de colaboradores"
+       },
+       {
+        "id": "m10-3",
+        "nombre": "Red, participación y comunicación con colaboradores"
+       }
+      ],
+      "participantes": {
+       "d-seg": "R",
+       "acg": "R",
+       "att": "P",
+       "par": "P",
+       "reg": "P",
+       "d-eat": "P",
+       "sf": "A",
+       "com": "A"
+      }
+     },
+     {
+      "id": "m11",
+      "nombre": "Asistencia y transferencia técnica",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m11-1",
+        "nombre": "Gestión técnica y mejora"
+       },
+       {
+        "id": "m11-2",
+        "nombre": "Asistencia técnica"
+       },
+       {
+        "id": "m11-3",
+        "nombre": "Acompañamiento a la implementación de programas"
+       },
+       {
+        "id": "m11-4",
+        "nombre": "Ejecución de supervisiones técnicas a proyectos"
+       },
+       {
+        "id": "m11-5",
+        "nombre": "Fortalecimiento metodológico"
+       },
+       {
+        "id": "m11-6",
+        "nombre": "Retroalimentación, compromisos y alertas"
+       }
+      ],
+      "participantes": {
+       "d-eat": "R",
+       "att": "R",
+       "d-sp": "P",
+       "de": "P",
+       "sf": "P",
+       "gpo": "P",
+       "reg": "P",
+       "d-seg": "A",
+       "egi": "A"
+      }
+     },
+     {
+      "id": "m12",
+      "nombre": "Fiscalización",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m12-1",
+        "nombre": "Fiscalización general"
+       },
+       {
+        "id": "m12-2",
+        "nombre": "Plan de mejora y procedimiento sancionatorio"
+       },
+       {
+        "id": "m12-3",
+        "nombre": "Reporte de sanciones y reclamos"
+       }
+      ],
+      "participantes": {
+       "fis": "R",
+       "sf": "R",
+       "d-seg": "P",
+       "acg": "P",
+       "reg": "P",
+       "ac": "P",
+       "sub": "A",
+       "aud": "A",
+       "att": "A"
+      }
+     },
+     {
+      "id": "m13",
+      "nombre": "Gestión y monitoreo de indicadores",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m13-1",
+        "nombre": "Monitoreo de los compromisos PMG"
+       },
+       {
+        "id": "m13-2",
+        "nombre": "Monitoreo de las mediciones de PMG"
+       },
+       {
+        "id": "m13-3",
+        "nombre": "Seguimiento de indicadores de planes interinstitucionales"
+       }
+      ],
+      "participantes": {
+       "pcg": "R",
+       "egi": "P",
+       "d-eat": "P",
+       "int": "P",
+       "reg": "P",
+       "dn": "A",
+       "sub": "A",
+       "aud": "A"
+      }
+     },
+     {
+      "id": "m14",
+      "nombre": "Gestión de trayectorias de atención e intervención",
+      "tipo": "soporte",
+      "procesos": [
+       {
+        "id": "m14-1",
+        "nombre": "Monitoreo de ingresos y egresos"
+       },
+       {
+        "id": "m14-2",
+        "nombre": "Gestión de largas permanencias"
+       },
+       {
+        "id": "m14-3",
+        "nombre": "Gestión de revinculación y simultaneidad"
+       }
+      ],
+      "participantes": {
+       "d-sp": "R",
+       "gt": "R",
+       "egi": "P",
+       "reg": "P",
+       "ado": "P",
+       "de": "P",
+       "sub": "A",
+       "d-eat": "A",
+       "sf": "A",
+       "par": "A"
+      }
+     }
+    ]
+  };
+
+  var TIPOS=[
+    {k:"estrategico",t:"Macroprocesos estratégicos",d:"Orientan a la institución y definen su rumbo."},
+    {k:"soporte",t:"Macroprocesos de soporte",d:"Proveen los recursos y servicios que sostienen la gestión institucional."},
+    {k:"operativo",t:"Macroprocesos operativos",d:"Entregan directamente el servicio a los usuarios."}
+  ];
+  var ROLC={R:"Responsable",P:"Participa",A:"Apoya"};
+  var ROL={R:"Responsable",P:"Participa",A:"Apoya o es informado"};
+
+  var data=clone(EJEMPLO), idx={}, actual=null, lastFocus=null;
+  var $=function(s){return document.getElementById(s);};
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+
+  function indexar(){
+    idx={};
+    (function walk(n,p){idx[n.id]={n:n,p:p};(n.hijos||[]).forEach(function(h){walk(h,n.id);});})(data.organizacion,null);
+  }
+  function contar(n){var c={total:0,Unidad:0,Departamento:0};
+    (function w(x){c.total++;if(c[x.nivel]!=null)c[x.nivel]++;(x.hijos||[]).forEach(w);})(n);return c;}
+
+  /* ---------- Página principal ---------- */
+  function renderHome(){
+    indexar();
+    var c=contar(data.organizacion);
+    var r=$("resumen");r.innerHTML="";
+    [[data.macroprocesos.length,"macroprocesos"],[data.macroprocesos.reduce(function(a,m){return a+(m.procesos||[]).length;},0),"procesos"],[c.Departamento,"departamentos"],[c.Unidad,"unidades"]].forEach(function(s){
+      var d=el("div","stat");d.appendChild(el("b",null,String(s[0])));d.appendChild(el("span",null,s[1]));r.appendChild(d);});
+    var g=$("grupos");g.innerHTML="";
+    TIPOS.forEach(function(t){
+      var lista=data.macroprocesos.filter(function(m){return m.tipo===t.k;});
+      var s=el("section","grupo");
+      s.appendChild(el("h2",null,t.t));s.appendChild(el("p","g-desc",t.d));
+      var cs=el("div","cards");
+      lista.forEach(function(m){
+        var b=el("button","card t-"+t.k);b.type="button";
+        b.appendChild(el("h3",null,m.nombre));
+        b.appendChild(el("p",null,(m.procesos||[]).length+" procesos"));
+        var ids=Object.keys(m.participantes||{}).filter(function(k){return idx[k];});
+        var resp=ids.filter(function(k){return m.participantes[k]==="R";}).map(function(k){return idx[k].n.nombre;});
+        var meta=el("div","meta");
+        var l=el("span");
+        if(resp.length){var rs=el("span","resp","Resp.: "+resp[0]+(resp.length>1?" +"+(resp.length-1):""));l.appendChild(rs);l.appendChild(document.createElement("br"));}
+        l.appendChild(document.createTextNode(ids.length+" áreas intervienen"));
+        meta.appendChild(l);meta.appendChild(el("span","go","Ver organigrama →"));
+        b.appendChild(meta);
+        b.addEventListener("click",function(){abrir(m,b);});
+        cs.appendChild(b);
+      });
+      if(!lista.length)s.appendChild(el("p","vacio-tipo","Aún no se han levantado macroprocesos de este tipo."));
+      else s.appendChild(cs);
+      g.appendChild(s);
+    });
+  }
+
+  /* ---------- Organigrama ---------- */
+  var W=148,H=72,G=8,G2=12,TG=24,VG=32,VG2=16,SG=8,IND=22;
+  var escala=1,dimW=0,dimH=0;
+  var procSel=null;
+  function parts(){return (procSel&&procSel.participantes)||(actual&&actual.participantes)||{};}
+  function rolDe(m,id){var v=(parts()||{})[id];return v==="R"||v==="P"||v==="A"?v:null;}
+
+  function marcar(m){ // ids de nodos con rol y de sus ancestros
+    var inv={},path={};
+    Object.keys(parts()||{}).forEach(function(k){
+      if(!idx[k]||!rolDe(m,k))return;inv[k]=true;
+      var p=idx[k].p;while(p){path[p]=true;p=idx[p].p;}
+    });
+    return {inv:inv,path:path};
+  }
+
+  function aplicarEscala(){
+    var box=$("chartBox");
+    box.style.width=Math.ceil(dimW*escala)+"px";
+    box.style.height=Math.ceil(dimH*escala)+"px";
+    $("chart").style.transform="scale("+escala+")";
+    $("zoomVal").textContent=Math.round(escala*100)+"%";
+  }
+  function ajustar(){
+    var disp=$("chartWrap").clientWidth-36;
+    escala=dimW>0?Math.max(.45,Math.min(1,disp/dimW)):1;
+    aplicarEscala();
+  }
+  function zoom(f){escala=Math.max(.3,Math.min(1.6,escala*f));aplicarEscala();}
+
+  function dibujar(){
+    var m=actual,solo=$("soloInv").checked,mk=marcar(m);
+    var cont=$("chart");cont.innerHTML="";
+    function vis(n){return !solo||mk.inv[n.id]||mk.path[n.id];}
+    function kids(n){return (n.hijos||[]).filter(vis);}
+    function activo(n){return mk.inv[n.id]||mk.path[n.id];}
+    var info={};
+    function measure(n){
+      var ks=kids(n),i={n:n};info[n.id]=i;
+      ks.forEach(function(k){measure(k);});
+      if(!ks.length){i.mode="leaf";i.w=W;i.h=H;return;}
+      var leaves=[],br=[];
+      ks.forEach(function(k){(kids(k).length?br:leaves).push(k);});
+      if(!br.length){i.mode="stack";i.ks=ks;i.w=W+IND;i.h=H+VG2+ks.length*(H+SG)-SG;return;}
+      i.mode="rows";i.leaves=leaves;i.br=br;
+      var l=Math.ceil(leaves.length/2),r=leaves.length-l;
+      var lw=l?l*W+(l-1)*G:0,rw=r?r*W+(r-1)*G:0;
+      i.l=l;i.lw=lw;
+      var leafW=leaves.length?2*Math.max(lw,rw)+TG:0;
+      i.bw=br.reduce(function(s,b){return s+info[b.id].w;},0)+(br.length-1)*G2;
+      i.w=Math.max(W,leafW,i.bw);
+      var bh=Math.max.apply(null,br.map(function(b){return info[b.id].h;}));
+      i.h=H+(leaves.length?VG+H:0)+VG+bh;
+    }
+    measure(data.organizacion);
+
+    var pos={},neutro=[],activas=[];
+    function seg(x1,y1,x2,y2,on){(on?activas:neutro).push("M"+x1+" "+y1+"L"+x2+" "+y2);}
+    function place(n,left,top){
+      var i=info[n.id],cx=left+i.w/2;
+      pos[n.id]={x:i.mode==="stack"?left:cx-W/2,y:top,n:n};
+      if(i.mode==="leaf")return;
+      var y=top+H;
+      if(i.mode==="stack"){
+        var sx=left+IND/2,last=null;
+        i.ks.forEach(function(k,j){
+          var ty=y+VG2+j*(H+SG),my=ty+H/2;
+          place(k,left+IND,ty);
+          seg(sx,my,left+IND,my,activo(k));last=my;
+        });
+        seg(sx,y,sx,last,false);
+        return;
+      }
+      var leafTop=y+VG,branchTop=(i.leaves.length?leafTop+H:y)+VG,y2=branchTop-VG/2,yL=y+VG/2;
+      seg(cx,y,cx,y2,false);
+      if(i.leaves.length){
+        var first=null,lastc=null;
+        i.leaves.forEach(function(k,j){
+          var x=j<i.l?cx-TG/2-i.lw+j*(W+G):cx+TG/2+(j-i.l)*(W+G);
+          place(k,x,leafTop);
+          var c=x+W/2;if(first===null)first=c;lastc=c;
+          seg(c,yL,c,leafTop,activo(k));
+        });
+        seg(first,yL,lastc,yL,false);
+      }
+      var x=cx-i.bw/2,f2=null,l2=null;
+      i.br.forEach(function(b){
+        place(b,x,branchTop);
+        var c=pos[b.id].x+W/2;if(f2===null)f2=c;l2=c;
+        seg(c,y2,c,branchTop,activo(b));
+        x+=info[b.id].w+G2;
+      });
+      seg(f2,y2,l2,y2,false);
+    }
+    var raiz=info[data.organizacion.id];
+    place(data.organizacion,0,0);
+    dimW=raiz.w;dimH=raiz.h;
+    cont.style.width=dimW+"px";cont.style.height=dimH+"px";
+
+    var NS="http://www.w3.org/2000/svg";
+    var svg=document.createElementNS(NS,"svg");svg.setAttribute("width",dimW);svg.setAttribute("height",dimH);svg.setAttribute("aria-hidden","true");
+    [[neutro,""],[activas,"on"]].forEach(function(g){
+      if(!g[0].length)return;
+      var p=document.createElementNS(NS,"path");p.setAttribute("d",g[0].join(""));if(g[1])p.setAttribute("class",g[1]);svg.appendChild(p);
+    });
+    cont.appendChild(svg);
+    Object.keys(pos).forEach(function(id){
+      var p=pos[id],r=rolDe(m,id);
+      var d=el("div","node"+(r?" "+r:(mk.path[id]?" path":"")));
+      d.id="nd-"+id;d.style.left=p.x+"px";d.style.top=p.y+"px";d.style.width=W+"px";d.style.height=H+"px";
+      d.title=p.n.nombre+(r?" · "+ROL[r]:"");
+      d.appendChild(el("div","lv",r?ROLC[r]:(p.n.nivel||"")));
+      d.appendChild(el("div","nm",p.n.nombre));
+      cont.appendChild(d);
+    });
+    aplicarEscala();
+  }
+
+  function descTxt(){
+    var m=actual,n=(m.procesos||[]).length;
+    if(procSel)return "Proceso seleccionado: "+procSel.nombre;
+    return (m.descripcion?m.descripcion+" · ":"")+n+" procesos";
+  }
+  function numProc(m,i){var x=/^m(\d+)$/.exec(m.id);return x?x[1]+"."+(i+1):String(i+1);}
+  function lista(){
+    var m=actual,a=$("lista");a.innerHTML="";
+    var ps=m.procesos||[];
+    if(ps.length){
+      a.appendChild(el("h3",null,"Procesos ("+ps.length+")"));
+      var pu=el("ul","procs"),alguno=ps.some(function(p){return p.participantes;});
+      ps.forEach(function(p,i){
+        var li=el("li");
+        if(p.participantes){
+          var b=el("button",procSel===p?"proc on":"proc");b.type="button";
+          b.textContent=numProc(m,i)+" "+p.nombre;
+          b.setAttribute("aria-pressed",procSel===p?"true":"false");
+          b.addEventListener("click",function(){procSel=(procSel===p?null:p);$("mpDesc").textContent=descTxt();dibujar();lista();});
+          li.appendChild(b);
+        }else{li.className="pl";li.textContent=numProc(m,i)+" "+p.nombre;}
+        pu.appendChild(li);
+      });
+      a.appendChild(pu);
+      if(!alguno)a.appendChild(el("p","vacio","Los colores corresponden al macroproceso completo. Si define roles propios para un proceso, podrá seleccionarlo aquí."));
+    }
+    ["R","P","A"].forEach(function(r){
+      var ids=Object.keys(parts()||{}).filter(function(k){return idx[k]&&parts()[k]===r;});
+      a.appendChild(el("h3",null,ROL[r]+" ("+ids.length+")"));
+      if(!ids.length){a.appendChild(el("p","vacio","Sin unidades."));return;}
+      var ul=el("ul",r);
+      ids.forEach(function(k){
+        var li=el("li"),b=el("button");b.type="button";
+        b.appendChild(document.createTextNode(idx[k].n.nombre));
+        b.appendChild(el("small",null,idx[k].n.nivel||""));
+        b.addEventListener("click",function(){
+          var nd=$("nd-"+k);if(!nd)return;
+          nd.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});
+          nd.classList.add("flash");setTimeout(function(){nd.classList.remove("flash");},1400);
+        });
+        li.appendChild(b);ul.appendChild(li);
+      });
+      a.appendChild(ul);
+    });
+    var sin=Object.keys(parts()||{}).filter(function(k){return !idx[k];});
+    if(sin.length){a.appendChild(el("h3",null,"Identificadores no encontrados"));a.appendChild(el("p","vacio",sin.join(", ")));}
+  }
+
+  function abrir(m,btn){
+    actual=m;lastFocus=btn;
+    var t=TIPOS.filter(function(x){return x.k===m.tipo;})[0];
+    $("mpTipo").textContent=t?t.t:"Macroproceso";
+    $("mpTitulo").textContent=m.nombre;
+    procSel=null;$("mpDesc").textContent=descTxt();
+    $("soloInv").checked=false;
+    $("ovMp").classList.add("open");
+    dibujar();ajustar();lista();
+    $("chartWrap").scrollTop=0;$("chartWrap").scrollLeft=0;
+    $("mpCerrar").focus();
+  }
+  function cerrar(ov){ov.classList.remove("open");if(lastFocus)lastFocus.focus();}
+
+  $("soloInv").addEventListener("change",function(){dibujar();ajustar();});
+  $("zIn").addEventListener("click",function(){zoom(1.15);});
+  $("zOut").addEventListener("click",function(){zoom(1/1.15);});
+  $("zFit").addEventListener("click",ajustar);
+  window.addEventListener("resize",function(){if($("ovMp").classList.contains("open"))ajustar();});
+  $("mpCerrar").addEventListener("click",function(){cerrar($("ovMp"));});
+  $("ovMp").addEventListener("mousedown",function(e){if(e.target===this)cerrar(this);});
+  $("ovEd").addEventListener("mousedown",function(e){if(e.target===this)cerrar(this);});
+  document.addEventListener("keydown",function(e){
+    if(e.key!=="Escape")return;
+    if($("ovEd").classList.contains("open"))cerrar($("ovEd"));
+    else if($("ovMp").classList.contains("open"))cerrar($("ovMp"));
+  });
+
+  /* ---------- Edición de datos ---------- */
+  function msg(t,c){var m=$("edMsg");m.textContent=t;m.className="msg "+(c||"");}
+  $("btnEditar").addEventListener("click",function(){
+    lastFocus=this;$("edTexto").value=JSON.stringify(data,null,2);msg("");
+    $("ovEd").classList.add("open");$("edCerrar").focus();
+  });
+  $("edCerrar").addEventListener("click",function(){cerrar($("ovEd"));});
+  $("edRestaurar").addEventListener("click",function(){$("edTexto").value=JSON.stringify(EJEMPLO,null,2);msg("Ejemplo cargado. Presione «Aplicar cambios» para usarlo.","ok");});
+  $("edCopiar").addEventListener("click",function(){
+    var t=$("edTexto");
+    try{navigator.clipboard.writeText(t.value).then(function(){msg("JSON copiado al portapapeles.","ok");},function(){t.select();msg("Seleccione y copie con Ctrl+C.","");});}
+    catch(e){t.select();msg("Seleccione y copie con Ctrl+C.","");}
+  });
+  $("edAplicar").addEventListener("click",function(){
+    var d;
+    try{d=JSON.parse($("edTexto").value);}catch(e){msg("El JSON no es válido: "+e.message,"err");return;}
+    if(!d||!d.organizacion||!d.organizacion.id||!d.organizacion.nombre){msg("Falta «organizacion» con «id» y «nombre».","err");return;}
+    if(!Array.isArray(d.macroprocesos)){msg("Falta la lista «macroprocesos».","err");return;}
+    var ids={},dup=null;
+    (function w(n){if(ids[n.id])dup=n.id;ids[n.id]=1;(n.hijos||[]).forEach(w);})(d.organizacion);
+    if(dup){msg("El identificador «"+dup+"» está repetido en el organigrama.","err");return;}
+    for(var i=0;i<d.macroprocesos.length;i++){var m=d.macroprocesos[i];
+      if(!m.nombre){msg("El macroproceso n.º "+(i+1)+" no tiene nombre.","err");return;}
+      if(!TIPOS.some(function(t){return t.k===m.tipo;})){msg("El tipo de «"+m.nombre+"» debe ser estrategico, misional o apoyo.","err");return;}
+    }
+    data=d;renderHome();msg("Datos aplicados.","ok");
+  });
+
+  renderHome();
+})();
+</script>
+</body>
+</html>
