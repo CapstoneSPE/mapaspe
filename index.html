@@ -386,7 +386,14 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
        "fis": "P",
        "gpo": "P",
        "dn": "R",
-       "sum": "P"
+       "sum": "P",
+       "d-eat": "P",
+       "egi": "P",
+       "gi": "P",
+       "est": "P",
+       "att": "P",
+       "asi": "P",
+       "trf": "P"
       }
      },
      {
@@ -1049,7 +1056,7 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
   }
 
   /* ---------- Organigrama ---------- */
-  var Ws=150,Hs=64,Wd=132,Hd=62,Wu=112,Hu=68,Hdiv=50,IND=18,GC=8,GDV=6,G1=10,TG=28,TG2=320,VGr=38,VGs=18,SGs=16,VGd=28,VGu=16,SGu=8;
+  var Ws=150,Hs=64,Wd=132,Hd=62,Wu=112,Hu=68,Hdiv=50,IND=18,GC=8,GDV=6,G1=10,TG=28,TG2=320,VGr=38,VGs=18,SGs=16,VGd=28,VGu=18,SGu=14;
   var escala=1,dimW=0,dimH=0;
   var procSel=null;
   function parts(){return (procSel&&procSel.participantes)||(actual&&actual.participantes)||{};}
@@ -1118,23 +1125,24 @@ aside.lista .vacio{color:var(--muted);font-size:13px}
       seg(bc,top+Hdiv,bc,busY,false);
       var x=left+(inf.w-inf.cw)/2;
       inf.cols.forEach(function(c){
-        var sx=x+IND/2,last=null;
+        var cxc=x+Wd/2,ux=x+(Wd-Wu)/2,prev;
         if(c.tipo==="dep"){
           add(c.n,x,colTop,Wd,Hd,"dep",fam);
-          seg(x+Wd/2,busY,x+Wd/2,colTop,activo(c.n));xs.push(x+Wd/2);
+          seg(cxc,busY,cxc,colTop,activo(c.n));xs.push(cxc);
+          prev=colTop+Hd;
           c.us.forEach(function(u,i){
             var uy=colTop+Hd+VGu+i*(Hu+SGu);
-            add(u,x+IND,uy,Wu,Hu,"uni",fam);
-            seg(sx,uy+Hu/2,x+IND,uy+Hu/2,activo(u));last=uy+Hu/2;
+            add(u,ux,uy,Wu,Hu,"uni",fam);
+            seg(cxc,prev,cxc,uy,activo(u));prev=uy+Hu;
           });
-          if(last!==null)seg(sx,colTop+Hd,sx,last,false);
         }else{
+          prev=busY;
           c.us.forEach(function(u,i){
             var uy=colTop+i*(Hu+SGu);
-            add(u,x+IND,uy,Wu,Hu,"uni",fam);
-            seg(sx,uy+Hu/2,x+IND,uy+Hu/2,activo(u));last=uy+Hu/2;
+            add(u,ux,uy,Wu,Hu,"uni",fam);
+            seg(cxc,prev,cxc,uy,activo(u));prev=uy+Hu;
           });
-          seg(sx,busY,sx,last,false);xs.push(sx);
+          xs.push(cxc);
         }
         x+=Wd+GC;
       });
